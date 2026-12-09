@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PERSONAL PORTAL — 個人品牌入口</title>
+  <meta name="description" content="一個簡潔、專業且容易客製化的個人品牌入口網站學生範本。">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    @media (pointer: fine) {
+      *, a, button, input, textarea, .link-card, .avatar-wrapper { cursor: none !important; }
+    }
+
+    html, body {
+      background: linear-gradient(180deg, #1e3557 0%, #2b4c6f 52%, #3a5239 100%);
+      background-color: #1e3557;
+      color: #FFFFFF;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang TC", "Microsoft JhengHei", sans-serif;
+      min-height: 100vh;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    a { color: #FFFFFF; text-decoration: none; }
+    button, input, textarea { font-family: inherit; }
+
+    /* 0. 花朵鼠標與花瓣容器 */
+    #flower-cursor {
+      position: fixed; top: 0; left: 0; width: 44px; height: 44px;
+      pointer-events: none; z-index: 10000;
+      transform: translate(-50%, -50%);
+      filter: drop-shadow(0 4px 8px rgba(0,0,0,0.35));
+      display: none;
+    }
+    #flower-cursor svg { width: 100%; height: 100%; display: block; transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+    #flower-cursor.cursor-hover svg { transform: scale(1.22) rotate(15deg); }
+    #flower-cursor.cursor-active svg { transform: scale(0.9) rotate(-12deg); }
+
+    #petal-container {
+      position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+      pointer-events: none; z-index: 9999; overflow: hidden;
+    }
+    .falling-petal {
+      position: fixed; top: 0; left: 0; pointer-events: none;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
+    }
+
+    /* 1. 滿版動態影片背景 (設為 0.02 繞過 Mac Safari 省電暫停機制，播放後轉為 1) */
+    .bg-video-wrapper {
+      position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+      pointer-events: none; z-index: 0; overflow: hidden;
+    }
+    .bg-video-wrapper video {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+      filter: brightness(0.95); pointer-events: none;
+      opacity: 0.02; transition: opacity 0.5s ease;
+    }
+    .bg-video-wrapper video.is-playing { opacity: 1; }
+
+    /* 強制隱藏 Mac / iOS Safari 原生播放鍵圖示 */
+    video::-webkit-media-controls,
+    video::-webkit-media-controls-panel,
+    video::-webkit-media-controls-play-button,
+    video::-webkit-media-controls-start-playback-button,
+    video::-webkit-media-controls-enclosure,
+    video::-webkit-media-controls-overlay-play-button {
+      display: none !important;
+      -webkit-appearance: none !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    /* 頂部打包提示橫幅（匯出後的 index-final.html 會自動移除此橫幅） */
+    #setup-banner {
+      position: relative; z-index: 50;
+      background: rgba(255, 255, 255, 0.28);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.6);
+      padding: 12px 20px;
+      display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap;
+      font-size: 0.9rem; color: #FFFFFF; text-shadow: 0 1px 4px rgba(0,0,0,0.35);
+    }
+    .setup-btn {
+      background: #FFFFFF; color: #1a2530; border: none;
+      padding: 8px 16px; border-radius: 10px; font-weight: 700; font-size: 0.85rem;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.2);
+      transition: transform 0.2s ease;
+    }
+    .setup-btn:hover { transform: translateY(-2px) scale(1.03); }
+
+    /* 2. 前景網站主內容區 */
+    .app-container {
+      position: relative; z-index: 10;
+      max-width: 1140px; margin: 0 auto; padding: 32px 24px 64px 24px;
+    }
+    .site-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 24px; margin-bottom: 32px;
+      border-bottom: 1px solid rgba(255,255,255,0.35);
+    }
+    .brand-title { font-size: 1.15rem; font-weight: 600; letter-spacing: 0.05em; text-shadow: 0 2px 10px rgba(0,0,0,0.35); }
+    .header-tag { font-size: 0.75rem; letter-spacing: 0.12em; color: rgba(255,255,255,0.92); text-shadow: 0 2px 10px rgba(0,0,0,0.35); }
+
+    .main-grid { display: grid; grid-template-columns: 340px 1fr; gap: 32px; align-items: start; }
+    @media (max-width: 860px) { .main-grid { grid-template-columns: 1fr; } }
+
+    /* 白色半透明微霧面 (Frosted White Glass) 區塊 */
+    .profile-panel, .guestbook-section, .about-section {
+      background: rgba(255, 255, 255, 0.20);
+      backdrop-filter: blur(12px) saturate(130%);
+      -webkit-backdrop-filter: blur(12px) saturate(130%);
+      border: 1px solid rgba(255, 255, 255, 0.42);
+      border-radius: 20px; padding: 32px 24px;
+      display: flex; flex-direction: column; gap: 20px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.18), inset 0 1px 1px rgba(255,255,255,0.45);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease, background-color 0.3s ease, border-color 0.3s ease;
+    }
+    .profile-panel:hover {
+      transform: translateY(-4px);
+      background: rgba(255, 255, 255, 0.26);
+      border-color: rgba(255, 255, 255, 0.65);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.24), inset 0 1px 2px rgba(255,255,255,0.6);
+    }
+
+    /* 大頭照圓圈 */
+    .avatar-wrapper {
+      width: 96px; height: 96px; border-radius: 50%;
+      background-color: rgba(255,255,255,0.25);
+      border: 2px solid rgba(255,255,255,0.7);
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden; position: relative; cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.2);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
+    }
+    .avatar-wrapper:hover { transform: translateY(-4px) scale(1.06); box-shadow: 0 12px 26px rgba(0,0,0,0.3); }
+    .avatar-fallback { font-size: 1.5rem; font-weight: 700; text-shadow: 0 2px 6px rgba(0,0,0,0.3); }
+    .avatar-img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; display: none; }
+    .avatar-hover-tip {
+      position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+      background-color: rgba(0,0,0,0.45); color: #FFFFFF; font-size: 0.75rem; font-weight: 600;
+      display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.2s ease;
+    }
+    .avatar-wrapper:hover .avatar-hover-tip { opacity: 1; }
+
+    .name-block { display: flex; flex-direction: column; gap: 4px; }
+    .name-en { font-size: 1.3rem; font-weight: 700; letter-spacing: 0.08em; text-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+    .name-zh { font-size: 1.05rem; font-weight: 500; text-shadow: 0 1px 6px rgba(0,0,0,0.28); }
+    .location-badge, .bio-text, .quote-text, .contact-email { font-size: 0.9rem; text-shadow: 0 1px 5px rgba(0,0,0,0.3); }
+    .quote-box { border-left: 2px solid rgba(255,255,255,0.8); padding-left: 14px; font-style: italic; }
+    .contact-email { font-size: 0.85rem; word-break: break-all; border-top: 1px solid rgba(255,255,255,0.32); padding-top: 16px; }
+
+    /* 右側分頁與白色半透明微霧面卡片 */
+    .content-panel { display: flex; flex-direction: column; gap: 24px; }
+    .tab-bar { display: flex; gap: 10px; border-bottom: 1px solid rgba(255,255,255,0.32); padding-bottom: 14px; }
+    .tab-button {
+      background: rgba(255,255,255,0.18);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.35); color: #FFFFFF;
+      font-size: 0.95rem; font-weight: 500; padding: 8px 18px; border-radius: 10px;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.25);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, box-shadow 0.25s ease;
+    }
+    .tab-button:hover { background: rgba(255,255,255,0.3); transform: translateY(-3px); box-shadow: 0 8px 20px rgba(0,0,0,0.18); }
+    .tab-button.active { background: rgba(255,255,255,0.36); border-color: rgba(255,255,255,0.8); box-shadow: 0 6px 18px rgba(0,0,0,0.2); }
+
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .links-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
+    .link-card {
+      background: rgba(255, 255, 255, 0.20);
+      backdrop-filter: blur(12px) saturate(130%);
+      -webkit-backdrop-filter: blur(12px) saturate(130%);
+      border: 1px solid rgba(255, 255, 255, 0.42);
+      border-radius: 16px; padding: 22px 20px;
+      display: flex; flex-direction: column; gap: 8px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.15), inset 0 1px 1px rgba(255,255,255,0.45);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.28s ease, background-color 0.28s ease;
+    }
+    .link-card:hover {
+      transform: translateY(-7px) scale(1.025);
+      background: rgba(255, 255, 255, 0.30);
+      border-color: rgba(255, 255, 255, 0.8);
+      box-shadow: 0 18px 36px rgba(0,0,0,0.25), inset 0 1px 2px rgba(255,255,255,0.7);
+    }
+    .link-card:active { transform: translateY(-2px) scale(0.99); }
+    .card-top { display: flex; justify-content: space-between; align-items: center; }
+    .card-title { font-size: 1.05rem; font-weight: 600; text-shadow: 0 1px 6px rgba(0,0,0,0.28); }
+    .card-arrow { font-size: 1rem; transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+    .link-card:hover .card-arrow { transform: translate(4px, -4px) scale(1.15); }
+    .card-desc { font-size: 0.86rem; color: rgba(255,255,255,0.95); text-shadow: 0 1px 5px rgba(0,0,0,0.25); }
+
+    /* 留言板與關於我內部元件 */
+    .section-title, .about-block h3 { font-size: 1.15rem; font-weight: 600; text-shadow: 0 1px 6px rgba(0,0,0,0.28); }
+    .guestbook-form, .about-block { display: flex; flex-direction: column; gap: 14px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group label { font-size: 0.85rem; font-weight: 500; text-shadow: 0 1px 4px rgba(0,0,0,0.25); }
+    .input-text, .input-textarea {
+      background: rgba(255,255,255,0.22); border: 1px solid rgba(255,255,255,0.45);
+      border-radius: 10px; color: #FFFFFF; padding: 10px 14px; font-size: 0.9rem; outline: none;
+      transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .input-text::placeholder, .input-textarea::placeholder { color: rgba(255,255,255,0.8); }
+    .input-text:focus, .input-textarea:focus { background: rgba(255,255,255,0.32); border-color: #FFFFFF; transform: translateY(-2px); }
+    .input-textarea { resize: vertical; min-height: 90px; }
+    .textarea-counter-row { display: flex; justify-content: flex-end; font-size: 0.75rem; }
+    .submit-button {
+      align-self: flex-start; background: #FFFFFF; color: #1a2530; border: none;
+      padding: 10px 24px; border-radius: 10px; font-size: 0.9rem; font-weight: 600;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.15);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .submit-button:hover { transform: translateY(-4px) scale(1.03); }
+    .guestbook-list { display: flex; flex-direction: column; gap: 14px; border-top: 1px solid rgba(255,255,255,0.32); padding-top: 20px; }
+    .empty-state { font-size: 0.9rem; text-align: center; padding: 28px 0; }
+    .message-item, .meta-item {
+      background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.38);
+      border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px;
+      transition: transform 0.25s ease, background-color 0.25s ease;
+    }
+    .message-item:hover, .meta-item:hover { transform: translateY(-4px); background: rgba(255,255,255,0.26); }
+    .message-header { display: flex; justify-content: space-between; align-items: center; }
+    .message-author { font-weight: 600; font-size: 0.9rem; }
+    .message-date, .meta-label { font-size: 0.75rem; color: rgba(255,255,255,0.88); }
+    .message-body, .about-block p, .meta-value { font-size: 0.9rem; text-shadow: 0 1px 4px rgba(0,0,0,0.25); }
+    .delete-btn { align-self: flex-end; background: transparent; border: none; color: #FFFFFF; font-size: 0.75rem; }
+    .meta-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; border-top: 1px solid rgba(255,255,255,0.32); padding-top: 24px; }
+
+    /* LINE 彈窗 */
+    .modal-backdrop {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background-color: rgba(0,0,0,0.45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center; z-index: 999; padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: rgba(255,255,255,0.26); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255,255,255,0.6); border-radius: 22px;
+      width: 100%; max-width: 360px; padding: 28px;
+      display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center;
+      box-shadow: 0 24px 48px rgba(0,0,0,0.35);
+    }
+    .qr-container {
+      width: 180px; height: 180px; background: #FFFFFF; color: #1a2530;
+      border-radius: 12px; display: flex; align-items: center; justify-content: center;
+      padding: 12px; font-size: 0.85rem; font-weight: 600;
+    }
+    .line-id-text {
+      font-size: 0.85rem; background: rgba(255,255,255,0.22); padding: 10px 14px;
+      border-radius: 10px; border: 1px solid rgba(255,255,255,0.45); width: 100%; word-break: break-all;
+    }
+    .modal-actions { display: flex; gap: 10px; width: 100%; }
+    .modal-btn { flex: 1; padding: 10px 0; border-radius: 10px; font-size: 0.9rem; font-weight: 600; border: none; }
+    .btn-copy { background: #FFFFFF; color: #1a2530; }
+    .btn-close { background: rgba(255,255,255,0.28); border: 1px solid rgba(255,255,255,0.5); color: #FFFFFF; }
+  </style>
+</head>
+<body>
+
+  <!-- 頂部：一鍵將大頭貼焊入 HTML 橫幅（產出的 index-final.html 會自動移除這條橫幅） -->
+  <div id="setup-banner">
+    <span>📌 <strong>跨電腦顯示大頭貼設定：</strong>請點右方按鈕選取你的大頭貼，系統會自動下載「已把照片焊入程式碼」的 <strong>index-final.html</strong>，傳給 Mac 就能直接顯示！</span>
+    <button type="button" class="setup-btn" onclick="document.getElementById('avatar-file-input').click()">📸 點此選取大頭貼並下載 index-final.html</button>
+  </div>
+
+  <!-- 0. 花朵鼠標與花瓣飄落容器 -->
+  <div id="petal-container"></div>
+  <div id="flower-cursor">
+    <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="petalGrad1" cx="50%" cy="75%" r="75%">
+          <stop offset="0%" stop-color="#ff5e73" /><stop offset="45%" stop-color="#ff8da0" />
+          <stop offset="85%" stop-color="#ffc2cd" /><stop offset="100%" stop-color="#ffe5ea" />
+        </radialGradient>
+        <radialGradient id="petalGrad2" cx="40%" cy="60%" r="75%">
+          <stop offset="0%" stop-color="#f24960" /><stop offset="55%" stop-color="#ff7a8e" />
+          <stop offset="90%" stop-color="#ffb3c0" /><stop offset="100%" stop-color="#ffdce2" />
+        </radialGradient>
+        <radialGradient id="centerGrad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fff566" /><stop offset="70%" stop-color="#ffde1a" /><stop offset="100%" stop-color="#f59e0b" />
+        </radialGradient>
+      </defs>
+      <path d="M 60 62 Q 66 84 68 106" fill="none" stroke="#5a8f3d" stroke-width="4.5" stroke-linecap="round" />
+      <path d="M 60 62 Q 66 84 68 106" fill="none" stroke="#7ec850" stroke-width="2" stroke-linecap="round" />
+      <path d="M 58 52 C 44 34, 43 16, 53 14 C 58 13, 61 16, 63 14 C 71 12, 74 30, 62 52 Z" fill="url(#petalGrad1)" stroke="#ffd6de" stroke-width="0.8" />
+      <path d="M 63 53 C 78 36, 98 32, 105 42 C 109 49, 107 55, 104 60 C 96 67, 78 63, 63 56 Z" fill="url(#petalGrad2)" stroke="#ffd6de" stroke-width="0.8" />
+      <path d="M 63 58 C 82 58, 103 63, 102 74 C 101 81, 98 86, 91 88 C 78 90, 69 74, 61 60 Z" fill="url(#petalGrad1)" stroke="#ffd6de" stroke-width="0.8" />
+      <path d="M 58 60 C 57 78, 49 97, 39 95 C 31 93, 28 87, 31 79 C 35 69, 48 64, 56 58 Z" fill="url(#petalGrad2)" stroke="#ffd6de" stroke-width="0.8" />
+      <path d="M 55 56 C 36 64, 15 62, 12 52 C 10 46, 17 44, 24 46 C 35 48, 46 52, 55 54 Z" fill="url(#petalGrad1)" stroke="#ffd6de" stroke-width="0.8" />
+      <path d="M 56 52 C 36 48, 20 38, 24 28 C 27 22, 34 23, 41 25 C 50 28, 53 40, 58 50 Z" fill="url(#petalGrad2)" stroke="#ffd6de" stroke-width="0.8" />
+      <circle cx="59" cy="56" r="12" fill="#ff4d64" opacity="0.55" />
+      <ellipse cx="59" cy="56" rx="9.5" ry="7.5" transform="rotate(-12 59 56)" fill="url(#centerGrad)" />
+      <circle cx="56" cy="54" r="0.9" fill="#9c4221" /><circle cx="61" cy="53" r="0.8" fill="#9c4221" />
+      <circle cx="63" cy="57" r="0.9" fill="#9c4221" /><circle cx="58" cy="58" r="0.8" fill="#9c4221" />
+    </svg>
+  </div>
+
+  <!-- 1. 全螢幕滿版動態影片背景 (直接使用單一 src 避免 Mac WebKit 中斷靜音狀態) -->
+  <div class="bg-video-wrapper">
+    <video
+      id="bg-video"
+      src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260815_032550_5e0ecd78-2a5a-448b-8adf-2365576f9294.mp4"
+      autoplay
+      loop
+      muted
+      playsinline
+      webkit-playsinline="true"
+      preload="auto"
+      disablePictureInPicture
+    ></video>
+  </div>
+
+  <!-- 2. 前景主網站內容 -->
+  <div class="app-container">
+    <header class="site-header">
+      <div class="brand-title">個人數位名片</div>
+      <div class="header-tag">PERSONAL PORTAL / 2026</div>
+    </header>
+
+    <div class="main-grid">
+      <!-- 左側個人面板 -->
+      <aside class="profile-panel">
+        <div class="avatar-wrapper" onclick="document.getElementById('avatar-file-input').click()" title="點擊選取你的大頭照">
+          <span class="avatar-fallback" id="avatar-fallback-text">HSU</span>
+          <img id="ui-photo" class="avatar-img" alt="許慈祐個人照">
+          <div class="avatar-hover-tip">點擊換照片</div>
+        </div>
+        <input type="file" id="avatar-file-input" accept="image/*" style="display:none" onchange="handleFileSelectAndExport(event)">
+
+        <div class="name-block">
+          <h1 class="name-en" id="ui-name-en">TZU-YU HSU</h1>
+          <h2 class="name-zh" id="ui-name-zh">許慈祐</h2>
+        </div>
+        <div class="location-badge" id="ui-location">📍 台中市，台灣</div>
+        <p class="bio-text" id="ui-bio">請在這裡輸入你的個人簡介、專業背景與品牌理念。</p>
+        <div class="quote-box"><p class="quote-text" id="ui-quote">「保持熱愛，慢慢成為自己」</p></div>
+        <div class="contact-email">Email: <a href="mailto:st1050243@ljjh.tc.edu.tw" id="ui-email">st1050243@ljjh.tc.edu.tw</a></div>
+      </aside>
+
+      <!-- 右側分頁與內容 -->
+      <main class="content-panel">
+        <nav class="tab-bar">
+          <button type="button" class="tab-button active" onclick="switchTab('social', this)">社群連結</button>
+          <button type="button" class="tab-button" onclick="switchTab('guestbook', this)">留言板</button>
+          <button type="button" class="tab-button" onclick="switchTab('about', this)">關於我</button>
+        </nav>
+
+        <!-- 分頁 1：5 個社群連結 -->
+        <section id="pane-social" class="tab-pane active">
+          <div class="links-grid">
+            <a href="https://example.com" target="_blank" rel="noopener noreferrer" class="link-card" id="card-website">
+              <div class="card-top"><span class="card-title">個人網站</span><span class="card-arrow">↗</span></div>
+              <p class="card-desc">探索更多個人作品與專案。</p>
+            </a>
+            <a href="https://www.instagram.com/yo_8.2_yo?stkn=ZHU4MHVhcWp4eDh4&utm_source=qr" target="_blank" rel="noopener noreferrer" class="link-card" id="card-instagram">
+              <div class="card-top"><span class="card-title">Instagram</span><span class="card-arrow">↗</span></div>
+              <p class="card-desc">分享生活、攝影與創作內容。</p>
+            </a>
+            <a href="https://www.facebook.com/share/19ZeSKjDTV/?mibextid=wwXIfr" target="_blank" rel="noopener noreferrer" class="link-card" id="card-facebook">
+              <div class="card-top"><span class="card-title">Facebook</span><span class="card-arrow">↗</span></div>
+              <p class="card-desc">文章、近況與社群分享。</p>
+            </a>
+            <a href="https://www.threads.com/@yo_8.2_yo?igshid=NTc4MTIwNjQ2YQ==" target="_blank" rel="noopener noreferrer" class="link-card" id="card-threads">
+              <div class="card-top"><span class="card-title">Threads</span><span class="card-arrow">↗</span></div>
+              <p class="card-desc">日常想法與社群互動。</p>
+            </a>
+            <div class="link-card" onclick="openLineModal()">
+              <div class="card-top"><span class="card-title">LINE</span><span class="card-arrow">↗</span></div>
+              <p class="card-desc">透過 LINE 聯絡與加為好友。</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 分頁 2：留言板 -->
+        <section id="pane-guestbook" class="tab-pane">
+          <div class="guestbook-section">
+            <h3 class="section-title">訪客留言板</h3>
+            <form class="guestbook-form" onsubmit="handlePostMessage(event)">
+              <div class="form-group">
+                <label for="guest-name">姓名</label>
+                <input type="text" id="guest-name" class="input-text" placeholder="請輸入姓名" required maxlength="30">
+              </div>
+              <div class="form-group">
+                <label for="guest-msg">留言內容</label>
+                <textarea id="guest-msg" class="input-textarea" placeholder="想對我說些什麼..." required maxlength="150" oninput="updateCharCount(this)"></textarea>
+                <div class="textarea-counter-row"><span id="char-counter">0 / 150</span></div>
+              </div>
+              <button type="submit" class="submit-button">送出留言</button>
+            </form>
+            <div class="guestbook-list" id="guestbook-list"></div>
+          </div>
+        </section>
+
+        <!-- 分頁 3：關於我 -->
+        <section id="pane-about" class="tab-pane">
+          <div class="about-section">
+            <div class="about-block">
+              <h3>個人簡介 & 設計理念</h3>
+              <p>你好！我是許慈祐。這是一個個人品牌入口網站範本。你可以在這裡介紹自己的背景、專業、設計理念、興趣或個人品牌故事。</p>
+            </div>
+            <div class="about-block">
+              <h3>關於個人 Logo 識別</h3>
+              <p>介紹你的 Logo 如何結合個人姓名、品牌理念、設計風格或象徵元素。</p>
+            </div>
+            <div class="meta-list">
+              <div class="meta-item"><span class="meta-label">設計風格</span><span class="meta-value">極簡 / 現代 / 個人品牌</span></div>
+              <div class="meta-item"><span class="meta-label">專業領域</span><span class="meta-value">請輸入你的專業領域</span></div>
+              <div class="meta-item"><span class="meta-label">合作方式</span><span class="meta-value">Email / Social Media</span></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- LINE 彈窗 -->
+  <div class="modal-backdrop" id="line-modal">
+    <div class="modal-box">
+      <h3 class="modal-title">加入 LINE 好友</h3>
+      <div class="qr-container">
+        <a href="https://line.me/ti/p/BPx4r3sJt4" target="_blank" rel="noopener noreferrer" style="color:#1a2530; text-decoration:underline;">點此直接開啟 LINE 加好友</a>
+      </div>
+      <div class="line-id-text" id="ui-line-id">https://line.me/ti/p/BPx4r3sJt4</div>
+      <div class="modal-actions">
+        <button type="button" class="modal-btn btn-copy" id="btn-copy-line" onclick="copyLineInfo()">複製連結</button>
+        <button type="button" class="modal-btn btn-close" onclick="closeLineModal()">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var STUDENT_CONFIG = {
+      name: "TZU-YU HSU",
+      chineseName: "許慈祐",
+      location: "台中市，台灣",
+      email: "st1050243@ljjh.tc.edu.tw",
+      website: "https://example.com",
+      instagram: "https://www.instagram.com/yo_8.2_yo?stkn=ZHU4MHVhcWp4eDh4&utm_source=qr",
+      facebook: "https://www.facebook.com/share/19ZeSKjDTV/?mibextid=wwXIfr",
+      threads: "https://www.threads.com/@yo_8.2_yo?igshid=NTc4MTIwNjQ2YQ==",
+      lineUrl: "https://line.me/ti/p/BPx4r3sJt4",
+      photo: "1.jpg",
+      quote: "「保持熱愛，慢慢成為自己」",
+      bio: "請在這裡輸入你的個人簡介、專業背景與品牌理念。"
+    };
+
+    /* Mac Safari 與 iOS Safari 自動播放全方位支援 */
+    (function initVideo() {
+      var video = document.getElementById("bg-video");
+      if (!video) return;
+
+      video.muted = true;
+      video.defaultMuted = true;
+      video.playsInline = true;
+      video.setAttribute("muted", "");
+      video.setAttribute("playsinline", "");
+      video.setAttribute("webkit-playsinline", "true");
+
+      function markPlaying() {
+        video.classList.add("is-playing");
+      }
+
+      video.addEventListener("playing", markPlaying);
+      video.addEventListener("timeupdate", function() {
+        if (video.currentTime > 0.01) markPlaying();
+      });
+
+      function attemptPlay() {
+        video.muted = true;
+        var p = video.play();
+        if (p !== undefined) {
+          p.then(markPlaying).catch(function() {});
+        }
+      }
+
+      attemptPlay();
+      video.addEventListener("loadedmetadata", attemptPlay);
+      video.addEventListener("loadeddata", attemptPlay);
+      video.addEventListener("canplay", attemptPlay);
+      window.addEventListener("load", attemptPlay);
+
+      ["pointerdown", "mousedown", "touchstart", "click", "keydown", "wheel"].forEach(function(evt) {
+        window.addEventListener(evt, function() {
+          if (video.paused) attemptPlay();
+        }, { passive: true });
+      });
+    })();
+
+    /* 大頭貼顯示與自動匯出 index-final.html */
+    function showAvatarImage(srcUrl) {
+      var imgEl = document.getElementById("ui-photo");
+      var fallbackEl = document.getElementById("avatar-fallback-text");
+      imgEl.onload = function() {
+        imgEl.style.display = "block";
+        fallbackEl.style.display = "none";
+      };
+      imgEl.onerror = function() {
+        imgEl.style.display = "none";
+        fallbackEl.style.display = "block";
+      };
+      imgEl.src = srcUrl;
+    }
+
+    function handleFileSelectAndExport(event) {
+      var file = event.target.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function(e) {
+        var tempImg = new Image();
+        tempImg.onload = function() {
+          var canvas = document.createElement("canvas");
+          canvas.width = 360;
+          canvas.height = 360;
+          var ctx = canvas.getContext("2d");
+          var minDim = Math.min(tempImg.width, tempImg.height);
+          var sx = (tempImg.width - minDim) / 2;
+          var sy = Math.max(0, (tempImg.height - minDim) * 0.2);
+          ctx.drawImage(tempImg, sx, sy, minDim, minDim, 0, 0, 360, 360);
+          var base64Str = canvas.toDataURL("image/jpeg", 0.9);
+
+          showAvatarImage(base64Str);
+          try { localStorage.setItem("student_portal_saved_avatar", base64Str); } catch (err) {}
+
+          // 移除頂部設定橫幅並清空花瓣暫存，準備打包乾淨的永久版 HTML
+          var banner = document.getElementById("setup-banner");
+          if (banner) banner.parentNode.removeChild(banner);
+          var petalContainer = document.getElementById("petal-container");
+          if (petalContainer) petalContainer.innerHTML = "";
+          var cursorEl = document.getElementById("flower-cursor");
+          if (cursorEl) cursorEl.style.display = "none";
+
+          var imgEl = document.getElementById("ui-photo");
+          var fallbackEl = document.getElementById("avatar-fallback-text");
+          imgEl.setAttribute("src", base64Str);
+          imgEl.style.display = "block";
+          fallbackEl.style.display = "none";
+
+          var fullHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+          fullHtml = fullHtml.replace(/photo:\s*"[^"]*"/, function() {
+            return 'photo: "' + base64Str + '"';
+          });
+
+          var blob = new Blob([fullHtml], { type: "text/html;charset=utf-8" });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          a.href = url;
+          a.download = "index-final.html";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        };
+        tempImg.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function initAvatar() {
+      var banner = document.getElementById("setup-banner");
+
+      // 若檔案本身已經焊入 Base64 照片（即 index-final.html），自動隱藏提示橫幅並直接顯示照片
+      if (STUDENT_CONFIG.photo && STUDENT_CONFIG.photo.indexOf("data:image") === 0) {
+        if (banner) banner.style.display = "none";
+        showAvatarImage(STUDENT_CONFIG.photo);
+        return;
+      }
+
+      try {
+        var saved = localStorage.getItem("student_portal_saved_avatar");
+        if (saved) {
+          showAvatarImage(saved);
+          return;
+        }
+      } catch (err) {}
+
+      var candidates = [STUDENT_CONFIG.photo, "1.jpg", "1_3.jpg", "1_2.jpg", "1.jpg.jpg", "1.jpeg", "1.png"];
+      var idx = 0;
+      var imgEl = document.getElementById("ui-photo");
+      var fallbackEl = document.getElementById("avatar-fallback-text");
+      function tryNext() {
+        if (idx >= candidates.length) {
+          imgEl.style.display = "none";
+          fallbackEl.style.display = "block";
+          return;
+        }
+        imgEl.onload = function() {
+          imgEl.style.display = "block";
+          fallbackEl.style.display = "none";
+        };
+        imgEl.onerror = tryNext;
+        imgEl.src = candidates[idx++];
+      }
+      tryNext();
+    }
+
+    function switchTab(tabKey, btnElement) {
+      ["social", "guestbook", "about"].forEach(function(k) {
+        document.getElementById("pane-" + k).classList.remove("active");
+      });
+      document.getElementById("pane-" + tabKey).classList.add("active");
+      document.querySelectorAll(".tab-button").forEach(function(b) { b.classList.remove("active"); });
+      btnElement.classList.add("active");
+    }
+
+    function openLineModal() { document.getElementById("line-modal").classList.add("open"); }
+    function closeLineModal() { document.getElementById("line-modal").classList.remove("open"); }
+    function copyLineInfo() {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(STUDENT_CONFIG.lineUrl).then(function() {
+          var btn = document.getElementById("btn-copy-line");
+          btn.textContent = "已複製";
+          setTimeout(function() { btn.textContent = "複製連結"; }, 2000);
+        });
+      }
+    }
+
+    /* 留言板 */
+    var STORAGE_KEY_GUESTBOOK = "student_portal_guestbook";
+    var STORAGE_KEY_TOKEN = "student_portal_client_token";
+
+    function getClientToken() {
+      try {
+        var t = localStorage.getItem(STORAGE_KEY_TOKEN);
+        if (!t) { t = "user_" + Math.random().toString(36).substring(2, 9); localStorage.setItem(STORAGE_KEY_TOKEN, t); }
+        return t;
+      } catch (e) { return "local_user"; }
+    }
+    function updateCharCount(ta) { document.getElementById("char-counter").textContent = ta.value.length + " / 150"; }
+    function loadMessages() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY_GUESTBOOK)) || []; } catch (e) { return []; } }
+    function saveMessages(msgs) { try { localStorage.setItem(STORAGE_KEY_GUESTBOOK, JSON.stringify(msgs)); } catch (e) {} }
+    function escapeHtml(s) { return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+    function renderMessages() {
+      var box = document.getElementById("guestbook-list");
+      var msgs = loadMessages();
+      var token = getClientToken();
+      if (!msgs.length) { box.innerHTML = '<div class="empty-state">目前還沒有留言。</div>'; return; }
+      box.innerHTML = msgs.map(function(m, i) {
+        var del = (m.authorToken === token) ? '<button type="button" class="delete-btn" onclick="deleteMessage(' + i + ')">刪除</button>' : '';
+        return '<div class="message-item"><div class="message-header"><span class="message-author">' + escapeHtml(m.name) + '</span><span class="message-date">' + escapeHtml(m.date) + '</span></div><div class="message-body">' + escapeHtml(m.content) + '</div>' + del + '</div>';
+      }).join("");
+    }
+
+    function handlePostMessage(e) {
+      e.preventDefault();
+      var n = document.getElementById("guest-name"), c = document.getElementById("guest-msg");
+      if (!n.value.trim() || !c.value.trim()) return;
+      var d = new Date();
+      var ds = d.getFullYear() + "/" + String(d.getMonth()+1).padStart(2,"0") + "/" + String(d.getDate()).padStart(2,"0");
+      var msgs = loadMessages();
+      msgs.unshift({ name: n.value.trim(), content: c.value.trim(), date: ds, authorToken: getClientToken() });
+      saveMessages(msgs);
+      n.value = ""; c.value = ""; document.getElementById("char-counter").textContent = "0 / 150";
+      renderMessages();
+    }
+
+    function deleteMessage(i) { var msgs = loadMessages(); msgs.splice(i, 1); saveMessages(msgs); renderMessages(); }
+
+    /* 花朵鼠標與花瓣掉落動畫 */
+    (function initFlowerAndPetals() {
+      var cursorEl = document.getElementById("flower-cursor");
+      var petalContainer = document.getElementById("petal-container");
+      var petals = [], lastTime = 0, lastX = -100, lastY = -100;
+      var colors = [["#ffdde2","#ff8da0","#ff5e73"], ["#ffe8ec","#ffa6b6","#f2576d"], ["#ffc2cd","#ff758c","#e64861"]];
+
+      function spawnPetal(x, y, burst) {
+        var el = document.createElement("div");
+        el.className = "falling-petal";
+        var sz = burst ? (12 + Math.random()*10) : (10 + Math.random()*8);
+        var col = colors[Math.floor(Math.random()*colors.length)];
+        var gid = "g" + Math.random().toString(36).substring(2, 7);
+        el.innerHTML = '<svg width="'+sz+'" height="'+(sz*1.35)+'" viewBox="0 0 24 32"><defs><linearGradient id="'+gid+'" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="'+col[0]+'"/><stop offset="55%" stop-color="'+col[1]+'"/><stop offset="100%" stop-color="'+col[2]+'"/></linearGradient></defs><path d="M12 30 C4 22, 1 11, 6 4 C9 1, 11 3, 12 2 C13 3, 15 1, 18 4 C23 11, 20 22, 12 30 Z" fill="url(#'+gid+')" opacity="0.92"/></svg>';
+        petalContainer.appendChild(el);
+        var ang = Math.random()*Math.PI*2, spd = burst ? (1.2+Math.random()*2.2) : (0.3+Math.random()*0.8);
+        petals.push({
+          el: el, x: x + (Math.random()-0.5)*12, y: y + (Math.random()-0.5)*12,
+          vx: burst ? Math.cos(ang)*spd : (Math.random()-0.5)*1.1,
+          vy: burst ? (Math.sin(ang)*spd - 0.7) : (0.8 + Math.random()*1.2),
+          rot: Math.random()*360, vrot: (Math.random()-0.5)*4,
+          sway: Math.random()*100, life: 1
+        });
+      }
+
+      window.addEventListener("mousemove", function(e) {
+        cursorEl.style.display = "block";
+        cursorEl.style.transform = "translate(" + e.clientX + "px, " + e.clientY + "px) translate(-50%, -50%)";
+        var dist = Math.hypot(e.clientX - lastX, e.clientY - lastY), now = Date.now();
+        if (dist > 10 && now - lastTime > 32) {
+          spawnPetal(e.clientX, e.clientY, false);
+          lastTime = now; lastX = e.clientX; lastY = e.clientY;
+        }
+      });
+
+      window.addEventListener("mousedown", function(e) {
+        cursorEl.classList.add("cursor-active");
+        for (var i = 0; i < 5; i++) spawnPetal(e.clientX, e.clientY, true);
+      });
+      window.addEventListener("mouseup", function() { cursorEl.classList.remove("cursor-active"); });
+      document.addEventListener("mouseover", function(e) {
+        cursorEl.classList.toggle("cursor-hover", !!e.target.closest("a, button, input, textarea, .link-card, .avatar-wrapper"));
+      });
+
+      function loop() {
+        for (var i = petals.length - 1; i >= 0; i--) {
+          var p = petals[i];
+          p.sway += 0.05; p.vy += 0.02;
+          p.x += p.vx + Math.sin(p.sway)*0.7; p.y += p.vy;
+          p.rot += p.vrot; p.life -= 0.01;
+          if (p.life <= 0 || p.y > window.innerHeight + 30) {
+            if (p.el.parentNode) p.el.parentNode.removeChild(p.el);
+            petals.splice(i, 1);
+          } else {
+            p.el.style.opacity = p.life.toFixed(2);
+            p.el.style.transform = "translate3d(" + p.x.toFixed(1) + "px," + p.y.toFixed(1) + "px,0) rotate(" + p.rot.toFixed(1) + "deg)";
+          }
+        }
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    })();
+
+    initAvatar();
+    renderMessages();
+  </script>
+</body>
+</html>
